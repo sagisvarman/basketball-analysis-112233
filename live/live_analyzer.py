@@ -51,6 +51,8 @@ class LiveAnalyzer:
     def __init__(self, device=None, fast=False):
         self.device = device or pick_device()
         self.fast = fast
+        # Half precision roughly doubles YOLO's speed on NVIDIA GPUs; other devices don't benefit
+        self.half = str(self.device).startswith("cuda")
 
         self.player_tracker = PlayerTracker(PLAYER_DETECTOR_PATH)
         if not fast:
@@ -109,33 +111,63 @@ class LiveAnalyzer:
         self.interceptions = {1: 0, 2: 0}
         self.video_time = 0.0
 
-    def process(self, frame, video_time):
+    def process(self, frame, video_time, draw=True):
         """
         Analyze one frame and update the running stats.
 
         Args:
             frame (numpy.ndarray): The video frame.
             video_time (float): Seconds since the stream started.
+            draw (bool): False to skip drawing; the annotated frame is then None.
 
         Returns:
             tuple: (annotated_frame, events) where events is a list of pass/interception
                 dicts that happened on this frame.
         """
-        self.frame_width = frame.shape[1]
-        # When frames are too far apart (slow hardware), players can't be followed from one
-        # analyzed frame to the next: each frame is treated as an independent sample instead
-        continuous = self.frames == 0 or video_time - self.video_time <= MAX_TRACKING_GAP_SECONDS
-        if not continuous:
-            self.start_new_tracker()
-
         player_result = self.predict(self.player_tracker.model, frame, conf=PLAYER_DETECTION_CONFIDENCE)
         ball_result = player_result if self.fast else self.predict(self.ball_tracker.model, frame)
+        court_result = None if self.fast else self.predict(self.court_keypoint_detector.model, frame)
+        return self.process_detections(frame, video_time, player_result, ball_result, court_result, draw)
+
+    def process_batch(self, frames, video_times):
+        """
+        Analyze consecutive frames, running each model on all of them at once (much faster
+        on a GPU than one frame at a time). Nothing is drawn.
+
+        Returns:
+            list: For each frame, the pass/interception events that happened on it.
+        """
+        player_results = self.predict_batch(self.player_tracker.model, frames, conf=PLAYER_DETECTION_CONFIDENCE)
+        ball_results = player_results if self.fast else self.predict_batch(self.ball_tracker.model, frames)
+        court_results = ([None] * len(frames) if self.fast
+                         else self.predict_batch(self.court_keypoint_detector.model, frames))
+        return [self.process_detections(frame, video_time, player_result, ball_result, court_result, draw=False)[1]
+                for frame, video_time, player_result, ball_result, court_result
+                in zip(frames, video_times, player_results, ball_results, court_results)]
+
+    def process_detections(self, frame, video_time, player_result, ball_result, court_result, draw=True):
+        """Everything after the models: tracking, teams, possession and distance for one frame."""
+        self.frame_width = frame.shape[1]
+        # Seeking back: forget what assumes video time only moves forward (the ball's last
+        # sighting would otherwise reject every ball until the video caught up again)
+        if video_time < self.video_time:
+            self.last_ball = None
+            self.last_team_refresh = None
+            self.player_positions = {}
+            self.player_steps = {}
+            self.player_last_seen = {}
+
+        # When frames are too far apart (slow hardware, or a seek), players can't be followed from
+        # one analyzed frame to the next: each frame is treated as an independent sample instead
+        continuous = self.frames == 0 or 0 <= video_time - self.video_time <= MAX_TRACKING_GAP_SECONDS
+        if not continuous:
+            self.start_new_tracker()
 
         tracks = self.track_players(player_result)
         players, assignment = self.player_identity_keeper.update(frame, video_time, tracks)
         self.player_team.update(assignment)
         ball_bbox = self.detect_ball(ball_result, video_time)
-        tactical_positions = {} if self.fast else self.get_tactical_positions(frame, players)
+        tactical_positions = {} if self.fast else self.get_tactical_positions(court_result, players)
         events = self.update_possession(players, ball_bbox, assignment, video_time, continuous)
         self.update_distances(tactical_positions, video_time)
 
@@ -147,7 +179,8 @@ class LiveAnalyzer:
             self.player_last_seen[player_id] = video_time
         self.video_time = video_time
 
-        return self.draw(frame, players, ball_bbox, tactical_positions, assignment), events
+        annotated = self.draw(frame, players, ball_bbox, tactical_positions, assignment) if draw else None
+        return annotated, events
 
     @staticmethod
     def new_tracker():
@@ -167,7 +200,10 @@ class LiveAnalyzer:
         self.last_holder = -1
 
     def predict(self, model, frame, conf=DETECTION_CONFIDENCE):
-        return model.predict(frame, conf=conf, device=self.device, verbose=False)[0]
+        return model.predict(frame, conf=conf, device=self.device, half=self.half, verbose=False)[0]
+
+    def predict_batch(self, model, frames, conf=DETECTION_CONFIDENCE):
+        return model.predict(frames, conf=conf, device=self.device, half=self.half, verbose=False)
 
     def track_players(self, result):
         """ByteTrack tracks for this frame: {track_id: {"bbox": bbox}}."""
@@ -194,8 +230,8 @@ class LiveAnalyzer:
         self.last_ball = (bbox, video_time)
         return bbox
 
-    def get_tactical_positions(self, frame, players):
-        keypoints = self.predict(self.court_keypoint_detector.model, frame).keypoints
+    def get_tactical_positions(self, court_result, players):
+        keypoints = court_result.keypoints
         # Crowd shots, replays and ads have no court in view
         if keypoints is None or len(keypoints) == 0:
             return {}
