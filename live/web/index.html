@@ -1,211 +1,491 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Courtside Live</title>
+<script>
+  // Apply the theme before first paint to avoid a flash
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") {
+      t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
   :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --panel-2: #1c2330;
-    --line: #2a3240;
-    --text: #e6edf3;
-    --muted: #8b96a5;
-    --accent: #ff7a1a;
-    --team1: #f59e0b;
-    --team2: #38bdf8;
-    --none: #3a4352;
-    --good: #3fb950;
-    --warn: #d29922;
-    --bad: #f85149;
-    --radius: 12px;
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --sunken: #f3f3f1;
+    --line: #e7e6e3;
+    --line-strong: #d4d3cf;
+    --text: #111110;
+    --text-2: #55544f;
+    --muted: #8d8c86;
+    --accent: #111110;
+    --accent-ink: #fafaf9;
+    --team1: #c2700a;
+    --team2: #1d78b5;
+    --none: #e7e6e3;
+    --good: #2f9e5a;
+    --warn: #b7791f;
+    --bad: #d6453d;
+    --shadow: 0 1px 2px rgba(17,17,16,.04), 0 8px 24px -12px rgba(17,17,16,.10);
+    --ease: cubic-bezier(.2,.7,.2,1);
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0b0c;
+    --surface: #111113;
+    --sunken: #17171a;
+    --line: #1f1f23;
+    --line-strong: #2d2d33;
+    --text: #f2f2f0;
+    --text-2: #a8a8a3;
+    --muted: #6f6f6a;
+    --accent: #f2f2f0;
+    --accent-ink: #0b0b0c;
+    --team1: #f0a23b;
+    --team2: #5bb4ef;
+    --none: #23232a;
+    --good: #4cc380;
+    --warn: #e0a83f;
+    --bad: #ef6a60;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.6);
     color-scheme: dark;
   }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f0f2f5; --line: #dde1e7;
-      --text: #1b1f24; --muted: #5f6b7a; --none: #cfd5dd;
-      --team1: #d97706; --team2: #0284c7;
-      color-scheme: light;
-    }
-  }
+
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font: 400 14px/1.55 var(--sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    transition: background-color .3s var(--ease), color .3s var(--ease);
   }
-  .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px 40px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; display: flex; align-items: center; gap: 10px; }
-  h1 .ball { width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
-    box-shadow: inset -4px -3px 0 rgba(0,0,0,.25); }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px;
-    background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 13px; white-space: nowrap; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-  .pill.running .dot { background: var(--bad); animation: pulse 1.4s infinite; }
-  .pill.busy .dot { background: var(--warn); }
-  .pill.done .dot { background: var(--good); }
-  .pill.error .dot { background: var(--bad); }
-  @keyframes pulse { 50% { opacity: .3; } }
+  ::selection { background: color-mix(in srgb, var(--text) 18%, transparent); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 32px 72px; }
 
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
-  form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: end; }
-  .teams { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-  label .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
-  input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--panel-2); color: var(--text); font: inherit; }
-  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button { padding: 10px 18px; border-radius: 8px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  #start { background: var(--accent); color: #fff; }
-  #stop { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
-  .hint { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin: 0; }
+  /* Header */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; letter-spacing: -.01em; }
+  .brand i { font-size: 16px; color: var(--text-2); }
+  .tools { display: flex; align-items: center; gap: 10px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; height: 32px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); transition: background .3s; }
+  .status.running .dot { background: var(--bad); animation: pulse 1.6s ease-in-out infinite; }
+  .status.busy .dot { background: var(--warn); }
+  .status.done .dot { background: var(--good); }
+  .status.error .dot { background: var(--bad); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+  .icon-btn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-2); cursor: pointer; font-size: 13px;
+    transition: color .2s, border-color .2s, transform .3s var(--ease); }
+  .icon-btn:hover { color: var(--text); border-color: var(--line-strong); }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn .fa-sun { display: none; }
+  :root[data-theme="dark"] .icon-btn .fa-sun { display: block; }
+  :root[data-theme="dark"] .icon-btn .fa-moon { display: none; }
+  :focus-visible { outline: 2px solid color-mix(in srgb, var(--text) 40%, transparent); outline-offset: 2px; }
 
-  .banner { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
-    border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
-    background: color-mix(in srgb, var(--warn) 12%, transparent); }
-  .banner.error { border-color: color-mix(in srgb, var(--bad) 50%, transparent);
-    background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  /* Hero + form */
+  .hero { padding: 72px 0 40px; max-width: 760px; }
+  .hero h1 { margin: 0; font-size: clamp(34px, 5.2vw, 56px); line-height: 1.04; font-weight: 300; letter-spacing: -.035em; }
+  .hero h1 em { font-style: normal; color: var(--muted); }
+  .hero p { margin: 18px 0 0; color: var(--text-2); font-size: 15px; max-width: 520px; }
 
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin-top: 16px; }
-  .video { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden;
-    border: 1px solid var(--line); display: grid; place-items: center; }
-  .video img { width: 100%; height: 100%; object-fit: contain; display: none; }
-  .video .placeholder { color: #8b96a5; text-align: center; padding: 20px; }
-  .title { margin: 12px 2px 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
-  .metric { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .metric .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; }
-  .metric .v { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 20px 24px; align-items: end; }
+  .field.url { grid-column: 1 / -1; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 500; text-transform: uppercase;
+    letter-spacing: .09em; color: var(--muted); margin-bottom: 8px; }
+  label .swatch { width: 7px; height: 7px; border-radius: 50%; }
+  .input { position: relative; }
+  .input i { position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; transition: color .2s; }
+  .input:focus-within i { color: var(--text); }
+  input { width: 100%; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0;
+    background: transparent; color: var(--text); font: inherit; font-size: 15px; transition: border-color .25s var(--ease); }
+  .input.has-icon input { padding-left: 28px; }
+  input::placeholder { color: var(--muted); }
+  input:focus { outline: 0; border-bottom-color: var(--text); }
+  /* Centered with margins: .btn:active's scale() would replace a translateY and move the button out from under the pointer */
+  .input .browse { position: absolute; right: 0; top: 0; bottom: 0; margin: auto 0; height: 32px; padding: 0 14px; font-size: 12px; }
+  .input .browse i { position: static; transform: none; color: inherit; }
 
-  aside { display: flex; flex-direction: column; gap: 16px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 12px; }
-  .teamhead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .teamhead div { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Drag a video anywhere onto the page */
+  .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+    background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    animation: fade .2s var(--ease); }
+  .drop[hidden] { display: none; }
+  .drop-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 100%); padding: 56px 24px;
+    border: 1.5px dashed var(--line-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow);
+    text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+  .drop-box i { font-size: 26px; color: var(--text); margin-bottom: 8px; }
+  .drop-box strong { font-size: 18px; font-weight: 400; letter-spacing: -.02em; color: var(--text); }
+  .input.has-icon input { padding-right: 130px; }
+  .actions { display: flex; gap: 8px; grid-column: 3; grid-row: 2; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; transition: transform .25s var(--ease), background .2s, border-color .2s, opacity .2s; }
+  .btn:hover:not(:disabled) { border-color: var(--text); }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover:not(:disabled) { opacity: .88; }
+  .btn i { font-size: 11px; }
+  .hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; max-width: 640px; }
+
+  .banner { display: flex; gap: 12px; align-items: flex-start; margin-top: 28px; padding: 14px 16px; border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); background: color-mix(in srgb, var(--warn) 7%, var(--surface));
+    color: var(--text-2); font-size: 13px; animation: rise .4s var(--ease); }
+  .banner i { color: var(--warn); margin-top: 3px; }
+  .banner.error { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); background: color-mix(in srgb, var(--bad) 7%, var(--surface)); }
+  .banner.error i { color: var(--bad); }
+  .banner[hidden] { display: none; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Layout */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; margin-top: 48px; }
+  .video { position: relative; aspect-ratio: 16 / 9; background: #050506; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--line); box-shadow: var(--shadow); display: grid; place-items: center; }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: none; animation: fade .5s var(--ease); }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .placeholder { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #6f6f6a; text-align: center; padding: 24px; font-size: 13px; }
+  .placeholder i { font-size: 22px; opacity: .6; }
+  .video-badge { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px;
+    border-radius: 999px; background: rgba(5,5,6,.72); color: #f2f2f0; font-size: 12px; font-weight: 500;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .25s var(--ease); }
+  .video-badge[hidden] { display: none; }
+  .video-badge i { font-size: 9px; }
+
+  /* Media controls */
+  .player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-2);
+    font: 500 12px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: color .2s, border-color .2s, opacity .2s, transform .2s var(--ease); }
+  .pbtn i { font-size: 11px; }
+  .pbtn:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); }
+  .pbtn:active:not(:disabled) { transform: scale(.94); }
+  .pbtn:disabled { opacity: .35; cursor: not-allowed; }
+  .pbtn.play { width: 40px; height: 40px; padding: 0; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .pbtn.play:hover:not(:disabled) { color: var(--accent-ink); border-color: var(--accent); opacity: .88; }
+  .pbtn.play i { font-size: 13px; }
+  .track { flex: 1 1 280px; display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0 6px; }
+  .ptime { min-width: 40px; font: 400 12px var(--mono); color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums; }
+  .ptime.live { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 11px var(--sans);
+    letter-spacing: .09em; text-transform: uppercase; color: var(--bad); }
+  .ptime.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .seek { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; accent-color: var(--text); cursor: pointer; }
+  .seek:disabled { opacity: .35; cursor: not-allowed; }
+  .speed { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+    color: var(--text-2); font: 500 12px var(--sans); cursor: pointer; }
+  .speed:disabled { opacity: .35; cursor: not-allowed; }
+
+  .title { margin: 16px 2px 0; font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 20px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 32px; border-top: 1px solid var(--line); }
+  .metric { padding: 18px 20px 0 0; }
+  .metric + .metric { padding-left: 20px; border-left: 1px solid var(--line); }
+  .k { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .metric .v { margin-top: 8px; font-size: 26px; font-weight: 300; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+
+  aside { display: flex; flex-direction: column; gap: 44px; }
+  section.block h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; font-size: 11px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  section.block h2 i { font-size: 11px; }
+
+  .teamhead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 10px; margin-bottom: 22px; }
+  .teamhead div { font-size: 17px; font-weight: 400; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .teamhead .t1 { color: var(--team1); }
   .teamhead .t2 { color: var(--team2); text-align: right; }
-  .teamhead .vs { color: var(--muted); font-size: 12px; }
-  .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--none); }
-  .bar span { transition: width .4s; }
+  .teamhead .vs { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+
+  .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--none); gap: 2px; }
+  .bar span { transition: width .6s var(--ease); border-radius: 2px; }
   .bar .b1 { background: var(--team1); }
   .bar .b0 { background: var(--none); }
   .bar .b2 { background: var(--team2); }
-  .barlabels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px;
-    font-variant-numeric: tabular-nums; }
-  .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
-  .row .a, .row .b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .barlabels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .barlabels span:first-child { color: var(--team1); }
+  .barlabels span:last-child { color: var(--team2); }
+
+  .stats { margin-top: 24px; }
+  .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--line); }
+  .row .a, .row .b { font-size: 24px; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
   .row .a { color: var(--team1); }
   .row .b { color: var(--team2); text-align: right; }
-  .row .label { color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
-  .holder { margin-top: 10px; font-size: 13px; color: var(--muted); }
-  .holder b { color: var(--text); }
+  .row .label { color: var(--muted); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; text-align: center; }
+  .holder { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .holder b { color: var(--text); font-weight: 500; }
 
-  .events { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
-  .events li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
-  .events li:first-child { border-top: 0; }
+  .events { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .events li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; align-items: baseline; animation: rise .35s var(--ease); }
+  .events li:first-child { border-top: 0; padding-top: 0; }
   .events li.empty { display: block; }
-  .events time { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 700; margin-right: 6px; color: #111; }
-  .tag.t1 { background: var(--team1); }
-  .tag.t2 { background: var(--team2); }
+  .events time { color: var(--muted); font: 400 12px var(--mono); }
+  .events .fa-arrow-right { font-size: 9px; color: var(--muted); margin: 0 6px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; font-size: 11px; font-weight: 500; }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .tag.t1 { color: var(--team1); }
+  .tag.t2 { color: var(--team2); }
   .empty { color: var(--muted); font-size: 13px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  th { text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; padding-bottom: 6px; }
-  td { padding: 6px 0; border-top: 1px solid var(--line); }
+  th { text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .09em; font-weight: 500; padding-bottom: 10px; }
+  td { padding: 9px 0; border-top: 1px solid var(--line); }
+  td:not(:first-child) { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
   th:not(:first-child), td:not(:first-child) { text-align: right; }
-  .chip { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--none); }
+  .chip { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 10px; vertical-align: 1px; background: var(--none); }
   .chip.t1 { background: var(--team1); }
   .chip.t2 { background: var(--team2); }
 
-  .downloads { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; color: var(--muted); font-size: 13px; }
-  .downloads a { color: var(--text); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px;
-    border-radius: 7px; text-decoration: none; font-weight: 600; }
-  .downloads a:hover { border-color: var(--accent); }
-  .downloads code { font-size: 12px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 64px; padding-top: 20px;
+    border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .downloads[hidden] { display: none; }
+  .downloads code { font: 400 11px var(--mono); color: var(--text-2); margin-right: auto; }
+  .downloads a { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--text-2); text-decoration: none; font-weight: 500; transition: color .2s, border-color .2s; }
+  .downloads a:hover { color: var(--text); border-color: var(--line-strong); }
+  .downloads a i { font-size: 10px; }
 
-  @media (max-width: 960px) {
-    main { grid-template-columns: 1fr; }
-    .metrics { grid-template-columns: repeat(2, 1fr); }
+  /* Mode switch: Live analysis or Dev mode (one model at a time) */
+  .modes { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+  .mode { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 12px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: color .2s, background .2s; }
+  .mode i { font-size: 11px; }
+  .mode:hover { color: var(--text); }
+  .mode[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  body[data-mode="live"] .dev-only, body[data-mode="dev"] .live-only { display: none; }
+
+  /* Dev mode form */
+  body[data-mode="dev"] .field.model { grid-column: 1 / 3; grid-row: 2; }
+  body[data-mode="dev"] .field.conf { grid-column: 3; grid-row: 2; }
+  body[data-mode="dev"] .actions { grid-row: 3; }
+  body[data-mode="dev"]:not([data-model="teams"]) .field.team { display: none; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  label.choice { margin: 0; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .choice span { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--line-strong);
+    border-radius: 999px; transition: background .2s, border-color .2s, color .2s; }
+  .choice span i { font-size: 12px; color: var(--muted); transition: color .2s; }
+  .choice:hover span { border-color: var(--text); color: var(--text); }
+  .choice input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .choice input:checked + span i { color: inherit; }
+  .choice input:focus-visible + span { outline: 2px solid color-mix(in srgb, var(--text) 40%, transparent); outline-offset: 2px; }
+  label.check { margin: 14px 0 0; gap: 8px; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--text-2); }
+  .check.whole { grid-column: 1 / 3; margin: 0; }
+  .progress { width: min(360px, 80%); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  .progress span { display: block; height: 100%; width: 0; background: #d8d8d2; transition: width .4s var(--ease); }
+  .check input { flex: none; width: 15px; height: 15px; margin: 0; padding: 0; border: 0; accent-color: var(--text); cursor: pointer; }
+  body:not([data-model="players"]):not([data-model="ball"]) .check.classes { display: none; }
+  .field.conf { min-width: 180px; }
+  .field.conf input { height: 40px; padding: 0; border: 0; accent-color: var(--text); cursor: pointer; }
+  .field.conf output { margin-left: auto; font: 500 12px var(--mono); letter-spacing: 0; color: var(--text); }
+
+  /* Dev mode panels */
+  table.kv td { vertical-align: top; }
+  table.kv td:first-child { color: var(--muted); white-space: nowrap; padding-right: 16px; }
+  table.kv td:last-child { overflow-wrap: anywhere; }
+  tr.total td { font-weight: 500; color: var(--text); }
+  .share { display: block; height: 2px; margin-top: 6px; border-radius: 1px; background: var(--none); }
+  .share span { display: block; height: 100%; border-radius: 1px; background: var(--text-2); transition: width .6s var(--ease); }
+  .scroll { max-height: 260px; overflow: auto; margin-top: 24px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+  @media (max-width: 1040px) {
+    main { grid-template-columns: 1fr; gap: 48px; }
+    aside { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+    aside section.block:last-child { grid-column: 1 / -1; }
   }
-  @media (max-width: 600px) {
-    form { grid-template-columns: 1fr 1fr; }
-    form .url { grid-column: 1 / -1; }
-    .teams { grid-template-columns: 1fr; }
+  @media (max-width: 720px) {
+    .wrap { padding: 20px 20px 56px; }
+    .hero { padding: 44px 0 32px; }
+    form { grid-template-columns: 1fr; }
+    .actions { grid-column: 1; grid-row: auto; }
+    .actions .btn { flex: 1; justify-content: center; }
+    .check.whole { grid-column: 1; }
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .metric:nth-child(3) { padding-left: 0; border-left: 0; }
+    .metric:nth-child(n+3) { margin-top: 20px; }
+    aside { grid-template-columns: 1fr; }
     header { flex-wrap: wrap; }
+    .modes { order: 3; width: 100%; }
+    .mode { flex: 1; justify-content: center; }
+    body[data-mode="dev"] .field.model, body[data-mode="dev"] .field.conf { grid-column: 1; grid-row: auto; }
+    body[data-mode="dev"] .actions { grid-row: auto; }
+    .track { order: 3; flex-basis: 100%; margin: 2px 0 0; }
+    .speed { margin-left: auto; }
   }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
-<body>
+<body data-mode="live" data-model="players">
 <div class="wrap">
   <header>
-    <h1><span class="ball"></span>Courtside Live</h1>
-    <span id="status" class="pill"><span class="dot"></span><span id="statusText">Ready</span></span>
+    <div class="brand"><i class="fa-solid fa-basketball"></i>Courtside Live</div>
+    <div class="modes" role="tablist" aria-label="Mode">
+      <button id="modeLive" class="mode" type="button" role="tab" aria-selected="true"><i class="fa-solid fa-tower-broadcast"></i>Live</button>
+      <button id="modeDev" class="mode" type="button" role="tab" aria-selected="false"><i class="fa-solid fa-flask"></i>Dev mode</button>
+    </div>
+    <div class="tools">
+      <span id="status" class="status"><span class="dot"></span><span id="statusText">Ready</span></span>
+      <button id="theme" class="icon-btn" type="button" aria-label="Toggle light and dark mode" title="Toggle theme">
+        <i class="fa-solid fa-moon"></i><i class="fa-solid fa-sun"></i>
+      </button>
+    </div>
   </header>
 
-  <section class="card">
+  <div class="hero">
+    <h1 class="live-only">Watch the game.<br><em>Understand it.</em></h1>
+    <p class="live-only">Paste a YouTube game or live stream, or open a video from your computer. Possession, passes, interceptions and player movement are tracked as it plays.</p>
+    <h1 class="dev-only">Test one model.<br><em>See what it sees.</em></h1>
+    <p class="dev-only">Run a single model on a game or video to check what it detects and how long each step takes on this computer.</p>
+  </div>
+
+  <section>
     <form id="form">
-      <div class="url">
-        <label for="url">YouTube link</label>
-        <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" required>
-      </div>
-      <button id="start" type="submit">Start</button>
-      <button id="stop" type="button" disabled>Stop</button>
-      <div class="teams">
-        <div>
-          <label for="team1"><span class="swatch" style="background:var(--team1)"></span>Team 1 jersey</label>
-          <input id="team1" type="text" value="white shirt">
-        </div>
-        <div>
-          <label for="team2"><span class="swatch" style="background:var(--team2)"></span>Team 2 jersey</label>
-          <input id="team2" type="text" value="dark blue shirt">
+      <div class="field url">
+        <label for="url">YouTube link or video file</label>
+        <div class="input has-icon">
+          <i id="sourceIcon" class="fa-brands fa-youtube"></i>
+          <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" required>
+          <button id="browse" class="btn browse" type="button"><i class="fa-solid fa-folder-open"></i>Open video</button>
+          <input id="file" type="file" accept="video/*,.mkv,.avi,.mov" hidden>
         </div>
       </div>
-      <p class="hint">Describe each team's jersey in a few words (e.g. "red shirt", "yellow jersey"); players are sorted into teams by these descriptions. Live streams and normal videos both work.</p>
+      <div class="field model dev-only">
+        <label id="modelLabel">Model</label>
+        <div class="choices" role="radiogroup" aria-labelledby="modelLabel">
+          <label class="choice"><input type="radio" name="model" value="players" checked><span><i class="fa-solid fa-people-group"></i>Players</span></label>
+          <label class="choice"><input type="radio" name="model" value="ball"><span><i class="fa-solid fa-basketball"></i>Ball</span></label>
+          <label class="choice"><input type="radio" name="model" value="court"><span><i class="fa-solid fa-vector-square"></i>Court lines</span></label>
+          <label class="choice"><input type="radio" name="model" value="teams"><span><i class="fa-solid fa-shirt"></i>Teams</span></label>
+        </div>
+        <label class="check classes"><input type="checkbox" id="allClasses">Show every class the model detects (hoops, refs, scoreboard…)</label>
+      </div>
+      <div class="field conf dev-only">
+        <label for="conf">Confidence<output id="confValue" for="conf">0.50</output></label>
+        <input id="conf" type="range" min="0.05" max="0.95" step="0.05" value="0.5">
+      </div>
+      <div class="field team">
+        <label for="team1"><span class="swatch" style="background:var(--team1)"></span>Team 1 jersey</label>
+        <div class="input"><input id="team1" type="text" placeholder="Optional, e.g. white shirt"></div>
+      </div>
+      <div class="field team">
+        <label for="team2"><span class="swatch" style="background:var(--team2)"></span>Team 2 jersey</label>
+        <div class="input"><input id="team2" type="text" placeholder="Optional, e.g. red shirt"></div>
+      </div>
+      <div class="actions">
+        <button id="start" class="btn primary" type="submit"><i class="fa-solid fa-play"></i>Start</button>
+        <button id="stop" class="btn" type="button" disabled><i class="fa-solid fa-stop"></i>Stop</button>
+      </div>
+      <label class="check whole live-only"><input type="checkbox" id="wholeVideo">Process the whole video: no player, every frame, as fast as it can (stats only)</label>
+      <p class="hint live-only">Leave the jerseys empty and players are split into two teams automatically by how their jerseys look (this takes a few seconds once play starts). Describe the jerseys (e.g. "red shirt") only to choose which team is Team 1. Live streams and normal videos both work.</p>
+      <p class="hint dev-only">Shows the model's own output, with no tracking. Players and Ball show just the class the live analysis uses from each model, and detections below the confidence are dropped. Teams runs the player detector first to find the players. Settings apply when you press Start, which also stops the live analysis, since both use the same models.</p>
     </form>
-    <div id="banner" class="banner" hidden></div>
+    <div id="banner" class="banner" hidden><i class="fa-solid fa-circle-info"></i><span id="bannerText"></span></div>
   </section>
 
   <main>
     <section>
       <div class="video">
         <img id="feed" alt="Annotated video">
-        <div id="placeholder" class="placeholder">Paste a YouTube link and press Start.</div>
+        <div id="placeholder" class="placeholder"><i class="fa-regular fa-circle-play"></i><span id="placeholderText">Paste a YouTube link, or open or drop a video, then press Start.</span><div id="progress" class="progress" hidden><span id="progressFill"></span></div></div>
+        <div id="pausedBadge" class="video-badge" hidden><i class="fa-solid fa-pause"></i><span id="pausedText">Paused</span></div>
+      </div>
+      <div class="player">
+        <button id="pBack" class="pbtn" type="button" title="Back 10 seconds (←)" aria-label="Back 10 seconds" disabled><i class="fa-solid fa-rotate-left"></i>10</button>
+        <button id="pPlay" class="pbtn play" type="button" title="Pause (Space)" aria-label="Pause" disabled><i class="fa-solid fa-play"></i></button>
+        <button id="pFwd" class="pbtn" type="button" title="Forward 10 seconds (→)" aria-label="Forward 10 seconds" disabled>10<i class="fa-solid fa-rotate-right"></i></button>
+        <div class="track">
+          <span id="pTime" class="ptime">0:00</span>
+          <input id="pSeek" class="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek" disabled>
+          <span id="pEnd" class="ptime">–</span>
+        </div>
+        <select id="pSpeed" class="speed" aria-label="Playback speed" title="Playback speed" disabled>
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
       </div>
       <div id="title" class="title"></div>
-      <div class="metrics">
-        <div class="metric"><div class="k">Watched for</div><div class="v" id="mClock">–</div></div>
+      <div class="metrics live-only">
+        <div class="metric"><div class="k" id="kClock">Watched for</div><div class="v" id="mClock">–</div></div>
         <div class="metric"><div class="k">Analysis speed</div><div class="v" id="mSpeed">–</div></div>
-        <div class="metric"><div class="k">Behind stream</div><div class="v" id="mLag">–</div></div>
+        <div class="metric"><div class="k" id="kLag">Behind stream</div><div class="v" id="mLag">–</div></div>
         <div class="metric"><div class="k">Frames analyzed</div><div class="v" id="mFrames">–</div></div>
+      </div>
+      <div class="metrics dev-only">
+        <div class="metric"><div class="k">Time per frame</div><div class="v" id="dTime">–</div></div>
+        <div class="metric" title="Share of tested frames"><div class="k" id="dHitLabel">Found</div><div class="v" id="dHit">–</div></div>
+        <div class="metric"><div class="k">In this frame</div><div class="v" id="dCount">–</div></div>
+        <div class="metric"><div class="k">Frames tested</div><div class="v" id="dFrames">–</div></div>
       </div>
     </section>
 
-    <aside>
-      <section class="card">
+    <aside class="dev-only">
+      <section class="block">
+        <h2><i class="fa-solid fa-microchip"></i>Model</h2>
+        <table class="kv"><tbody id="devInfo"><tr><td class="empty">Start a test to see the model's details.</td></tr></tbody></table>
+      </section>
+
+      <section class="block">
+        <h2><i class="fa-solid fa-stopwatch"></i>Time per step</h2>
+        <table>
+          <thead><tr><th>Step</th><th>Last</th><th>Average</th></tr></thead>
+          <tbody id="devTiming"><tr><td class="empty" colspan="3">–</td></tr></tbody>
+        </table>
+      </section>
+
+      <section class="block">
+        <h2><i class="fa-solid fa-crosshairs"></i>This frame</h2>
+        <table>
+          <thead><tr><th>Found</th><th>Count</th><th>Avg conf</th></tr></thead>
+          <tbody id="devCounts"><tr><td class="empty" colspan="3">–</td></tr></tbody>
+        </table>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Detection</th><th>Conf</th><th>Center</th></tr></thead>
+            <tbody id="devDetections"><tr><td class="empty" colspan="3">–</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
+
+    <aside class="live-only">
+      <section class="block">
+        <h2><i class="fa-solid fa-chart-simple"></i>Ball control</h2>
         <div class="teamhead">
           <div class="t1" id="name1">Team 1</div><span class="vs">vs</span><div class="t2" id="name2">Team 2</div>
         </div>
-        <h2>Ball control</h2>
         <div class="bar"><span class="b1" id="bar1" style="width:0"></span><span class="b0" id="bar0" style="width:100%"></span><span class="b2" id="bar2" style="width:0"></span></div>
         <div class="barlabels"><span id="pct1">0%</span><span id="pct0">no control 100%</span><span id="pct2">0%</span></div>
-        <div style="margin-top:12px">
+        <div class="stats">
           <div class="row"><span class="a" id="pass1">0</span><span class="label">Passes</span><span class="b" id="pass2">0</span></div>
           <div class="row"><span class="a" id="int1">0</span><span class="label">Interceptions</span><span class="b" id="int2">0</span></div>
           <div class="row"><span class="a" id="dist1">0</span><span class="label">Distance (m)</span><span class="b" id="dist2">0</span></div>
+          <div class="holder"><i class="fa-solid fa-basketball"></i><span id="holder">Ball: –</span></div>
         </div>
-        <div class="holder" id="holder">Ball: –</div>
       </section>
 
-      <section class="card">
-        <h2>Events</h2>
+      <section class="block">
+        <h2><i class="fa-solid fa-bolt"></i>Events</h2>
         <ul class="events" id="events"><li class="empty">Passes and interceptions show up here.</li></ul>
       </section>
 
-      <section class="card">
-        <h2>Players on court</h2>
+      <section class="block">
+        <h2><i class="fa-solid fa-person-running"></i>Players on court</h2>
         <table>
           <thead><tr><th>Player</th><th>Distance</th><th>Speed</th></tr></thead>
           <tbody id="players"><tr><td class="empty" colspan="3">–</td></tr></tbody>
@@ -215,10 +495,19 @@
   </main>
 
   <div class="downloads" id="downloads" hidden>
-    Recording to <code id="outdir"></code>
-    <a href="/api/download/events.csv">events.csv</a>
-    <a href="/api/download/timeline.csv">timeline.csv</a>
-    <a href="/api/download/summary.json">summary.json</a>
+    <code id="outdir"></code>
+    <a class="live-only" href="/api/download/events.csv"><i class="fa-solid fa-arrow-down"></i>events.csv</a>
+    <a class="live-only" href="/api/download/timeline.csv"><i class="fa-solid fa-arrow-down"></i>timeline.csv</a>
+    <a class="dev-only" href="/api/download/frames.csv"><i class="fa-solid fa-arrow-down"></i>frames.csv</a>
+    <a href="/api/download/summary.json"><i class="fa-solid fa-arrow-down"></i>summary.json</a>
+  </div>
+</div>
+
+<div id="drop" class="drop" hidden>
+  <div class="drop-box">
+    <i class="fa-solid fa-file-arrow-up"></i>
+    <strong>Drop to use this video</strong>
+    <span>Any video file from this computer, such as MP4, MOV or MKV</span>
   </div>
 </div>
 
@@ -232,6 +521,196 @@ const LABELS = {
 const SLOW_FPS = 5;
 let feedSession = null;
 let formFilled = false;
+let startError = null;
+let pickedFile = null;
+let uploading = false;
+let uploadProgress = null;
+let uiMode = "live";
+let lastState = null;
+const IDLE_TEXT = {
+  live: "Paste a YouTube link, or open or drop a video, then press Start.",
+  dev: "Paste a YouTube link, or open or drop a video, pick a model, then press Start.",
+};
+const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|mkv|avi|webm|mpe?g|ts|mts|flv|wmv|3gp)$/i;
+
+// A video from this computer, opened or dropped: its name replaces the link until the link is edited
+function useFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith("video/") && !VIDEO_EXTENSIONS.test(file.name)) {
+    startError = `"${file.name}" isn't a video file.`;
+    showBanner(startError, true);
+    return;
+  }
+  pickedFile = file;
+  startError = null;
+  $("banner").hidden = true;
+  $("url").value = file.name;
+  // Clear the picker so choosing the same file again still counts as a change
+  $("file").value = "";
+  updateSourceIcon();
+}
+function updateSourceIcon() {
+  const value = $("url").value.trim();
+  const isFile = pickedFile || (value && !value.includes("://"));
+  $("sourceIcon").className = isFile ? "fa-solid fa-file-video" : "fa-brands fa-youtube";
+}
+$("browse").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", () => useFile($("file").files[0]));
+$("url").addEventListener("input", () => { pickedFile = null; $("file").value = ""; updateSourceIcon(); });
+
+// Drag and drop anywhere on the page. Browsers keep firing dragover (at least every ~350ms) while a
+// drag is over the page, so the overlay hides once it stops: that covers cancelled drags too.
+let dropTimer = null;
+const isFileDrag = (ev) => ev.dataTransfer && Array.from(ev.dataTransfer.types).includes("Files");
+function hideDrop() {
+  clearTimeout(dropTimer);
+  $("drop").hidden = true;
+}
+window.addEventListener("dragover", (ev) => {
+  if (!isFileDrag(ev)) return;
+  ev.preventDefault();  // Otherwise the browser opens the dropped video itself, leaving the app
+  ev.dataTransfer.dropEffect = "copy";
+  $("drop").hidden = false;
+  clearTimeout(dropTimer);
+  dropTimer = setTimeout(hideDrop, 600);
+});
+window.addEventListener("dragleave", (ev) => {
+  const outside = ev.clientX <= 0 || ev.clientY <= 0 || ev.clientX >= innerWidth || ev.clientY >= innerHeight;
+  if (isFileDrag(ev) && outside) hideDrop();
+});
+window.addEventListener("drop", (ev) => {
+  if (!isFileDrag(ev)) return;
+  ev.preventDefault();
+  hideDrop();
+  useFile(ev.dataTransfer.files[0]);
+});
+
+// Media controls, for the session shown on the page while it runs
+let playback = null;
+let scrubbing = false;
+let controlError = null;
+async function control(action, value) {
+  const res = await fetch("/api/control", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({action, value}),
+  }).catch(() => null);
+  const data = res ? await res.json().catch(() => ({})) : {};
+  if (!res || !res.ok) {
+    controlError = {text: data.error || "Could not reach the server", until: Date.now() + 4000};
+    showBanner(controlError.text, true);
+    return;
+  }
+  // The reply is the new state, so the controls update without waiting for the next poll
+  lastState = data;
+  render(lastState);
+}
+function togglePlay() {
+  if (playback) control(playback.paused ? "play" : "pause");
+}
+function skip(seconds) {
+  if (playback && playback.can_seek) control("skip", seconds);
+}
+$("pPlay").addEventListener("click", togglePlay);
+$("pBack").addEventListener("click", () => skip(-10));
+$("pFwd").addEventListener("click", () => skip(10));
+$("pSpeed").addEventListener("change", () => control("speed", Number($("pSpeed").value)));
+$("pSeek").addEventListener("input", () => {
+  // Show where the thumb is while dragging; seek once it's let go
+  scrubbing = true;
+  if (playback && playback.duration) $("pTime").textContent = fmtTime($("pSeek").value / 1000 * playback.duration);
+});
+$("pSeek").addEventListener("change", () => {
+  scrubbing = false;
+  if (playback && playback.duration) control("seek", $("pSeek").value / 1000 * playback.duration);
+});
+document.addEventListener("keydown", (ev) => {
+  // Space/K play and pause, arrows or J/L skip 10s, unless typing or a control has focus
+  if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.target.closest("input, select, textarea, button")) return;
+  if ((ev.key === " " || ev.key === "k") && playback) {
+    ev.preventDefault();
+    togglePlay();
+  } else if (ev.key === "ArrowLeft" || ev.key === "j") {
+    skip(-10);
+  } else if (ev.key === "ArrowRight" || ev.key === "l") {
+    skip(10);
+  }
+});
+
+function renderPlayer(state) {
+  const p = state.playback || null;
+  playback = p && state.status === "running" ? p : null;
+  const canSeek = Boolean(playback && playback.can_seek);
+  const paused = Boolean(playback && playback.paused);
+  $("pPlay").disabled = !playback;
+  $("pBack").disabled = $("pFwd").disabled = $("pSpeed").disabled = !canSeek;
+  $("pSeek").disabled = !canSeek || !playback.duration;
+  $("pPlay").querySelector("i").className = playback && !paused ? "fa-solid fa-pause" : "fa-solid fa-play";
+  const playLabel = playback && !paused ? "Pause" : playback && !canSeek ? "Play from the live edge" : "Play";
+  $("pPlay").setAttribute("aria-label", playLabel);
+  $("pPlay").title = playLabel + " (Space)";
+  $("pausedBadge").hidden = !paused;
+  // After seeking while paused, the picture only changes once that frame has been analyzed
+  const catchingUp = paused && state.stats && Math.abs(playback.position - state.stats.video_time) > 0.5;
+  $("pausedText").textContent = catchingUp ? `Paused · analyzing ${fmtTime(playback.position)}…` : "Paused";
+
+  const live = Boolean(p && !p.can_seek);
+  $("pEnd").textContent = live ? "Live" : p && p.duration ? fmtTime(p.duration) : "–";
+  $("pEnd").classList.toggle("live", live);
+  if (!scrubbing) {
+    $("pTime").textContent = p ? fmtTime(p.position) : "0:00";
+    $("pSeek").value = p && p.duration ? Math.round(1000 * p.position / p.duration) : 0;
+  }
+  if (p && document.activeElement !== $("pSpeed")) $("pSpeed").value = String(p.speed);
+}
+
+// Live analysis or Dev mode, remembered between visits
+function applyMode(mode) {
+  uiMode = mode === "dev" ? "dev" : "live";
+  document.body.dataset.mode = uiMode;
+  $("modeLive").setAttribute("aria-selected", String(uiMode === "live"));
+  $("modeDev").setAttribute("aria-selected", String(uiMode === "dev"));
+}
+function setMode(mode) {
+  applyMode(mode);
+  try { localStorage.setItem("mode", uiMode); } catch (e) {}
+  if (lastState) render(lastState);
+}
+$("modeLive").addEventListener("click", () => setMode("live"));
+$("modeDev").addEventListener("click", () => setMode("dev"));
+try { applyMode(localStorage.getItem("mode")); } catch (e) {}
+
+function selectedModel() {
+  return document.querySelector('input[name="model"]:checked').value;
+}
+function setModel(model) {
+  const input = document.querySelector(`input[name="model"][value="${model}"]`);
+  if (input) input.checked = true;
+  document.body.dataset.model = selectedModel();
+}
+function setConfidence(value) {
+  if (value != null) $("conf").value = value;
+  $("confValue").textContent = Number($("conf").value).toFixed(2);
+}
+document.querySelectorAll('input[name="model"]').forEach((input) => input.addEventListener("change", () => setModel(input.value)));
+$("conf").addEventListener("input", () => setConfidence());
+// Browsers can restore form controls on reload, so start from what they show
+setModel(selectedModel());
+setConfidence();
+
+// Theme: follows the system until the user picks one
+$("theme").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch (e) {}
+});
+if (window.matchMedia) {
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+    let stored = null;
+    try { stored = localStorage.getItem("theme"); } catch (err) {}
+    if (!stored) document.documentElement.dataset.theme = e.matches ? "light" : "dark";
+  });
+}
 
 function fmtTime(seconds) {
   if (seconds == null) return "–";
@@ -246,70 +725,154 @@ function teamName(state, team) {
   return names[team] || ("Team " + team);
 }
 
+function showBanner(text, isError) {
+  const banner = $("banner");
+  banner.className = "banner" + (isError ? " error" : "");
+  banner.querySelector("i").className = isError ? "fa-solid fa-triangle-exclamation" : "fa-solid fa-circle-info";
+  $("bannerText").textContent = text;
+  banner.hidden = false;
+}
+
+// "about 1h 20m", for the whole-video mode's time left
+function fmtLeft(seconds) {
+  if (seconds == null) return "–";
+  if (seconds < 60) return "<1 min";
+  if (seconds < 3600) return Math.round(seconds / 60) + " min";
+  return Math.floor(seconds / 3600) + "h " + String(Math.round(seconds % 3600 / 60)).padStart(2, "0") + "m";
+}
+
+function batchText(state, batch) {
+  if (state.status !== "running") return state.message || "";
+  const pct = batch.progress == null ? "" : ` · ${Math.floor(100 * batch.progress)}%`;
+  const left = batch.remaining_seconds == null ? "" : ` · about ${fmtLeft(batch.remaining_seconds)} left`;
+  return `Processing the whole video${pct}${left}`;
+}
+
+function playbackSpeed(state) {
+  return (state.playback && state.playback.speed) || 1;
+}
+
 function render(state) {
   const status = state.status;
   const active = ACTIVE.has(status);
-  // After a page reload, show what the current session is analyzing
+  // After a page reload, show what the current session is analyzing, in its own mode
   if (!formFilled && state.source) {
     $("url").value = state.source;
-    $("team1").value = teamName(state, 1);
-    $("team2").value = teamName(state, 2);
+    updateSourceIcon();
+    $("team1").value = (state.team_names || {})[1] || "";
+    $("team2").value = (state.team_names || {})[2] || "";
+    $("wholeVideo").checked = Boolean(state.batch);
+    if (state.mode === "dev") {
+      setModel(state.model);
+      setConfidence(state.confidence);
+      $("allClasses").checked = Boolean(state.all_classes);
+    }
+    applyMode(state.mode);
   }
   formFilled = true;
+  // Each mode shows only its own kind of session; the other kind shows in the status pill alone
+  const shown = !state.mode || state.mode === uiMode;
+
+  const paused = status === "running" && Boolean(state.playback && state.playback.paused);
   const pill = $("status");
-  pill.className = "pill " + (status === "running" ? "running" : active ? "busy" : status === "error" ? "error" : status === "idle" ? "" : "done");
+  pill.className = "status " + (paused ? "" : status === "running" ? "running" : active ? "busy" : status === "error" ? "error" : status === "idle" ? "" : "done");
   let label = LABELS[status] || status;
-  if (status === "running" && state.is_live) label = "Live · Analyzing";
+  if (paused) label = "Paused";
+  else if (status === "running" && state.mode === "dev") label = "Testing";
+  else if (status === "running" && state.is_live) label = "Live · Analyzing";
+  else if (status === "running" && state.batch) label = "Processing";
+  else if (status === "finished" && state.batch) label = "Done";
   if (status === "idle" && state.models === "loading") label = "Loading models";
+  if (uploading) label = uploadProgress == null ? "Uploading" : `Uploading ${uploadProgress}%`;
   $("statusText").textContent = label;
 
-  $("start").disabled = status === "stopping";
+  $("start").disabled = uploading || status === "stopping";
   $("stop").disabled = !active || status === "stopping";
 
-  $("name1").textContent = "Team 1 · " + teamName(state, 1);
-  $("name2").textContent = "Team 2 · " + teamName(state, 2);
-
-  const banner = $("banner");
-  banner.className = "banner";
-  banner.hidden = true;
-  if (status === "error") {
-    banner.className = "banner error";
-    banner.textContent = state.message;
-    banner.hidden = false;
+  if (controlError && Date.now() < controlError.until) {
+    showBanner(controlError.text, true);
+  } else if (startError && !active) {
+    showBanner(startError, true);
+  } else if (status === "error") {
+    showBanner(state.message, true);
   } else if (typeof state.models === "string" && state.models.startsWith("error")) {
-    banner.className = "banner error";
-    banner.textContent = "Models failed to load — " + state.models;
-    banner.hidden = false;
-  } else if (status === "running" && state.seconds_per_frame && state.analysis_fps < SLOW_FPS) {
-    const pace = state.seconds_per_frame >= 1 ? `one moment of the game every ${state.seconds_per_frame.toFixed(1)}s`
-      : `${state.analysis_fps.toFixed(1)} moments of the game per second`;
-    banner.textContent = `This computer (${state.device}) samples ${pace}. Ball control is estimated from those samples, but ` +
-      `passes, interceptions and speed need at least ${SLOW_FPS} analyzed frames per second — run this on a machine with an ` +
-      `NVIDIA GPU for those.`;
-    banner.hidden = false;
+    showBanner("Models failed to load — " + state.models, true);
+  } else if (shown && state.mode === "live" && status === "running" && state.seconds_per_frame &&
+             state.analysis_fps / playbackSpeed(state) < SLOW_FPS) {
+    // What matters is frames per second of game time, so slower playback helps
+    const speed = playbackSpeed(state);
+    const gameFps = state.analysis_fps / speed;
+    const pace = gameFps < 1 ? `one moment of the game every ${(1 / gameFps).toFixed(1)}s`
+      : `${gameFps.toFixed(1)} moments of the game per second`;
+    const canSlow = state.playback && state.playback.can_seek;
+    // The slowest speed in the menu that still gives enough frames
+    const needed = [...$("pSpeed").options].map(o => Number(o.value)).sort((a, b) => b - a)
+      .find(v => v < speed && state.analysis_fps / v >= SLOW_FPS);
+    const advice = canSlow && needed
+      ? `set the speed to ${needed}× (under the video) for those.`
+      : `run this on a faster NVIDIA GPU for those.`;
+    showBanner(`This computer (${state.device}) samples ${pace}. Ball control is estimated from those samples, but ` +
+      `passes, interceptions and speed need at least ${SLOW_FPS} per second — ${advice}`, false);
   } else if (active && status !== "running") {
-    banner.textContent = state.message;
-    banner.hidden = false;
+    showBanner(state.message, false);
+  } else {
+    $("banner").hidden = true;
   }
 
-  $("title").textContent = state.title && state.title !== state.source ? state.title : (state.source || "");
+  $("title").textContent = !shown ? "" : state.title && state.title !== state.source ? state.title : (state.source || "");
 
-  const stats = state.stats;
-  const hasFrames = stats && stats.frames_analyzed > 0;
+  const stats = shown ? state.stats : null;
+  // The whole-video mode makes no pictures: the video area shows its progress instead
+  const batch = shown ? state.batch || null : null;
+  const hasFrames = stats && stats.frames_analyzed > 0 && !batch;
   if (hasFrames && feedSession !== state.output_dir) {
     feedSession = state.output_dir;
     $("feed").src = "/video_feed?session=" + encodeURIComponent(state.output_dir);
     $("feed").style.display = "block";
     $("placeholder").style.display = "none";
-  } else if (!hasFrames) {
-    $("placeholder").textContent = active ? (state.message || "Starting…") : "Paste a YouTube link and press Start.";
+  } else if (!hasFrames && !uploading) {
+    // While a file uploads, keep showing "Uploading…" instead of the idle prompt
+    if (feedSession) {
+      feedSession = null;
+      $("feed").removeAttribute("src");
+      $("feed").style.display = "none";
+      $("placeholder").style.display = "flex";
+    }
+    $("placeholderText").textContent = batch ? batchText(state, batch)
+      : !active ? IDLE_TEXT[uiMode]
+      : shown ? (state.message || "Starting…")
+      : state.mode === "live" ? "A live analysis is running. Switch to Live to watch it, or press Start to test a model instead."
+      : "A model test is running. Switch to Dev mode to watch it, or press Start to analyze the game instead.";
   }
 
-  $("mClock").textContent = stats ? fmtTime(stats.video_time) : "–";
-  $("mSpeed").textContent = state.seconds_per_frame == null ? "–"
+  const share = !batch ? null : status === "connecting" ? batch.download_progress
+    : status === "running" || status === "finished" ? batch.progress : null;
+  $("progress").hidden = share == null || uploading;
+  if (share != null) $("progressFill").style.width = (100 * share).toFixed(1) + "%";
+
+  renderPlayer(shown ? state : {});
+  if (uiMode === "dev") renderDev(stats);
+  else renderLive(shown ? state : {team_names: state.team_names}, stats);
+
+  $("downloads").hidden = !(shown && state.output_dir);
+  if (shown && state.output_dir) $("outdir").textContent = state.output_dir;
+}
+
+function renderLive(state, stats) {
+  const jersey = team => (state.team_names || {})[team];
+  $("name1").textContent = jersey(1) ? "Team 1 · " + jersey(1) : "Team 1";
+  $("name2").textContent = jersey(2) ? "Team 2 · " + jersey(2) : "Team 2";
+  const batch = state.batch;
+  $("kClock").textContent = batch ? "Processed" : "Watched for";
+  $("kLag").textContent = batch ? "Time left" : "Behind stream";
+  $("mClock").textContent = !stats ? "–" : batch && batch.duration
+    ? `${fmtTime(stats.video_time)} / ${fmtTime(batch.duration)}` : fmtTime(stats.video_time);
+  $("mSpeed").textContent = batch ? (stats ? state.analysis_fps.toFixed(1) + " fps" : "–")
+    : state.seconds_per_frame == null ? "–"
     : state.analysis_fps >= 1 ? state.analysis_fps.toFixed(1) + " fps"
     : state.seconds_per_frame.toFixed(1) + " s/frame";
-  $("mLag").textContent = stats ? state.lag_seconds.toFixed(1) + " s" : "–";
+  $("mLag").textContent = batch ? (state.status === "running" ? fmtLeft(batch.remaining_seconds) : "–")
+    : stats ? state.lag_seconds.toFixed(1) + " s" : "–";
   $("mFrames").textContent = stats ? stats.frames_analyzed.toLocaleString() : "–";
 
   if (stats) {
@@ -336,16 +899,99 @@ function render(state) {
     renderPlayers(stats.players, stats.fast_mode);
   }
   renderEvents(state);
-
-  if (state.output_dir) {
-    $("downloads").hidden = false;
-    $("outdir").textContent = state.output_dir;
-  }
 }
 
+function fmtMs(ms) {
+  return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms";
+}
+
+function cell(text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+function chipCell(text, color) {
+  const td = document.createElement("td");
+  const chip = document.createElement("span");
+  chip.className = "chip";
+  chip.style.background = color;
+  td.append(chip, text);
+  return td;
+}
+
+function tableRow(cells, className) {
+  const tr = document.createElement("tr");
+  if (className) tr.className = className;
+  tr.append(...cells);
+  return tr;
+}
+
+function fillTable(id, rows, emptyText) {
+  if (!rows.length) {
+    const td = cell(emptyText);
+    td.className = "empty";
+    td.colSpan = 3;
+    rows = [tableRow([td])];
+  }
+  $(id).replaceChildren(...rows);
+}
+
+let lastDevKey = "";
+function renderDev(stats) {
+  const tested = stats ? stats.frames_analyzed : 0;
+  const total = stats && stats.timing.find((t) => t.step === "Total");
+  $("dTime").textContent = tested ? fmtMs(total.avg_ms) : "–";
+  $("dHitLabel").textContent = stats ? stats.hit_label : "Found";
+  $("dHit").textContent = tested ? Math.round(stats.hit_rate_pct) + "%" : "–";
+  $("dCount").textContent = tested ? stats.detections_in_frame : "–";
+  $("dFrames").textContent = tested ? tested.toLocaleString() : "–";
+
+  // Only rebuild the tables when something changed, so the detection list keeps its scroll position
+  const key = JSON.stringify(stats);
+  if (key === lastDevKey) return;
+  lastDevKey = key;
+  if (!stats) {
+    fillTable("devInfo", [], "Start a test to see the model's details.");
+    ["devTiming", "devCounts", "devDetections"].forEach((id) => fillTable(id, [], "–"));
+    return;
+  }
+
+  fillTable("devInfo", stats.info.map((d) => tableRow([cell(d.name), cell(d.value)])), "");
+  if (!tested) {
+    fillTable("devTiming", [], "Waiting for the first frame…");
+    ["devCounts", "devDetections"].forEach((id) => fillTable(id, [], "–"));
+    return;
+  }
+  fillTable("devTiming", stats.timing.map((t) => {
+    const name = cell(t.step);
+    if (t !== total && total.avg_ms > 0) {
+      // How much of the frame's time this step takes
+      const share = document.createElement("span");
+      share.className = "share";
+      const fill = document.createElement("span");
+      fill.style.width = Math.min(100, 100 * t.avg_ms / total.avg_ms) + "%";
+      share.append(fill);
+      name.append(share);
+    }
+    return tableRow([name, cell(fmtMs(t.last_ms)), cell(fmtMs(t.avg_ms))], t === total ? "total" : "");
+  }), "–");
+  fillTable("devCounts", stats.counts.map((c) => tableRow([
+    chipCell(c.label, c.color), cell(c.count), cell(c.avg_confidence == null ? "–" : c.avg_confidence.toFixed(2)),
+  ])), "Nothing found in this frame");
+  fillTable("devDetections", stats.detections.map((d) => tableRow([
+    chipCell(d.label, d.color), cell(d.confidence.toFixed(2)), cell(d.position),
+  ])), "–");
+}
+
+let lastEventsKey = "";
 function renderEvents(state) {
-  const list = $("events");
   const events = state.events || [];
+  // Only rebuild when events change so entry animations don't replay every poll
+  const key = JSON.stringify(events);
+  if (key === lastEventsKey) return;
+  lastEventsKey = key;
+  const list = $("events");
   list.innerHTML = "";
   if (!events.length) {
     const li = document.createElement("li");
@@ -362,7 +1008,9 @@ function renderEvents(state) {
     const tag = document.createElement("span");
     tag.className = "tag t" + e.team;
     tag.textContent = "Team " + e.team;
-    body.append(tag, `${e.type === "pass" ? "Pass" : "Interception"} #${e.from_player} → #${e.to_player}`);
+    const arrow = document.createElement("i");
+    arrow.className = "fa-solid fa-arrow-right";
+    body.append(tag, `${e.type === "pass" ? "Pass" : "Interception"} #${e.from_player}`, arrow, `#${e.to_player}`);
     li.append(t, body);
     list.append(li);
   }
@@ -393,10 +1041,11 @@ function renderPlayers(players, fastMode) {
 async function poll() {
   try {
     const res = await fetch("/api/state");
-    render(await res.json());
+    lastState = await res.json();
+    render(lastState);
   } catch (e) {
     $("statusText").textContent = "Server offline";
-    $("status").className = "pill error";
+    $("status").className = "status error";
   }
   setTimeout(poll, 1000);
 }
@@ -404,22 +1053,94 @@ async function poll() {
 $("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("start").disabled = true;
+  startError = null;
   feedSession = null;
   $("feed").style.display = "none";
   $("feed").removeAttribute("src");
-  $("placeholder").style.display = "block";
-  $("placeholder").textContent = "Starting…";
+  $("placeholder").style.display = "flex";
+  $("placeholderText").textContent = "Starting…";
+  const settings = {mode: uiMode, team_1: $("team1").value, team_2: $("team2").value};
+  if (uiMode === "live") settings.whole_video = $("wholeVideo").checked;
+  if (uiMode === "dev") {
+    settings.model = selectedModel();
+    settings.confidence = $("conf").value;
+    settings.all_classes = $("allClasses").checked;
+  }
+  let url = $("url").value;
+  if (pickedFile) {
+    uploading = true;
+    uploadProgress = null;
+    $("placeholderText").textContent = "Uploading " + pickedFile.name + "…";
+    try {
+      url = await serverPath(pickedFile);
+    } catch (e) {
+      startError = e.message;
+      showBanner(startError, true);
+      $("placeholderText").textContent = IDLE_TEXT[uiMode];
+      $("start").disabled = false;
+      return;
+    } finally {
+      uploading = false;
+    }
+  }
   const res = await fetch("/api/start", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({url: $("url").value, team_1: $("team1").value, team_2: $("team2").value}),
-  });
+    body: JSON.stringify({url, ...settings}),
+  }).catch(() => null);
+  if (!res) {
+    startError = "Could not reach the server";
+    showBanner(startError, true);
+    $("start").disabled = false;
+    return;
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    alert(data.error || "Could not start");
+    startError = data.error || "Could not start";
+    showBanner(startError, true);
   }
   $("start").disabled = false;
 });
+
+// A picked video is stored on the server once: later Starts with the same file reuse that copy
+const fileQuery = (file) => new URLSearchParams({name: file.name, size: file.size}).toString();
+async function serverPath(file) {
+  const res = await fetch("/api/upload?" + fileQuery(file)).catch(() => null);
+  if (!res) throw new Error("Could not reach the server");
+  const data = await res.json().catch(() => ({}));
+  // Not enough disk space is reported here, before anything is sent
+  if (!res.ok) throw new Error(data.error || "Could not upload the video");
+  if (!data.path) return uploadFile(file);
+  $("placeholderText").textContent = `Using the copy of ${file.name} already on the server…`;
+  return data.path;
+}
+function uploadFile(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();   // fetch can't report upload progress
+    xhr.open("POST", "/api/upload?" + fileQuery(file));
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      uploadProgress = Math.floor(100 * ev.loaded / ev.total);
+      $("placeholderText").textContent = `Uploading ${file.name} · ${uploadProgress}%`;
+      $("statusText").textContent = `Uploading ${uploadProgress}%`;
+    };
+    // Links that reach the app through a tunnel (Colab's public link) cap uploads at about 100 MB
+    const tooBig = "This video is too big to upload through this link. Put it in Google Drive and paste " +
+      "its path instead, like /content/drive/MyDrive/courtside/game.mp4.";
+    const remote = !["localhost", "127.0.0.1"].includes(location.hostname);
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && data.path) resolve(data.path);
+      else if (xhr.status === 413) reject(new Error(tooBig));
+      else reject(new Error(data.error || "Could not upload the video"));
+    };
+    // A tunnel may cut a too-big upload off instead of answering 413
+    xhr.onerror = () => reject(new Error(remote && file.size > 100e6 ? tooBig : "The upload was interrupted"));
+    xhr.send(file);
+  });
+}
 
 $("stop").addEventListener("click", () => fetch("/api/stop", {method: "POST"}));
 

@@ -112,8 +112,15 @@ Run the main entry point with your chosen video file:
 python main.py path_to_input_video.mp4 --output_video output_videos/output_result.avi
 ```
 
-- By default, intermediate “stubs” (pickled detection results) are used if found, allowing you to skip repeated detection/tracking.
-- Use the `--stub_path` flag to specify a custom stub folder, or disable stubs if you want to run everything fresh.
+- Teams are found automatically: players are split into the two groups whose jerseys look most different, numbered Team 1 and Team 2. To choose which one is Team 1, describe the jerseys, e.g. `--team1 "white shirt" --team2 "red shirt"`.
+- By default, intermediate “stubs” (pickled detection results) are used if found, allowing you to skip repeated detection/tracking. Each video gets its own stub folder (`stubs/<video name>/`).
+- Use the `--stub_path` flag to specify a custom stub folder, or `--no_stubs` to run everything fresh.
+
+#### How players keep their ID and team
+
+ByteTrack follows players by box overlap from frame to frame, so on its own it gives a player a new ID whenever they're hidden behind someone or leave the picture. `trackers/player_identity.py` sits on top of it: a new track is matched to a player who went missing recently (same team, close to where they were last seen, similar-looking jersey from the CLIP embedding) and keeps that player's ID. The two teams are found by grouping jersey embeddings (the torso only, not the floor or other players) into the two most different-looking groups; for a whole video this is done up front from jerseys sampled across all of it. Each player's team is then decided from all the looks at their jersey, not from a single frame, and a track that ByteTrack swapped onto a player of the other team is detected and corrected. The thresholds are constants at the top of that file and of `trackers/player_tracker.py`.
+
+If players are missed altogether on your own footage (a different camera angle, an amateur court), the player model needs examples like it: upload a few hundred frames from your videos to the Roboflow project, label them and fine-tune with `training_notebooks/basketball_player_detection_training.ipynb`.
 
 ### 2) Live YouTube Analysis (Web UI)
 
@@ -123,15 +130,33 @@ Analyze a YouTube live stream (or any YouTube video) while it plays:
 python live_app.py
 ```
 
-Open http://127.0.0.1:8000, paste a YouTube link, describe each team's jersey (e.g. "white shirt", "red shirt") and press **Start**. The page shows the annotated video with ball control, passes, interceptions, distance and speed updating live. Every run is recorded to `output_live/<date-time>/`:
+Open http://127.0.0.1:8000, paste a YouTube link and press **Start**. Teams are found automatically a few seconds in; optionally describe each team's jersey (e.g. "white shirt", "red shirt") to choose which is Team 1. The page shows the annotated video with ball control, passes, interceptions, distance and speed updating live. Every run is recorded to `output_live/<date-time>/`:
 
 - `events.csv` – every pass and interception with its time
 - `timeline.csv` – running totals after every analyzed frame
 - `summary.json` – latest totals
 
+You can also open or drag in a video from your computer. It is uploaded once, to `output_live/_uploads/`, and reused the next time you pick the same file; nothing there is deleted automatically, so remove old copies by hand when you're done with them. Pasting the file's full path into the link box skips the copy entirely.
+
 Options: `--port`, `--host 0.0.0.0` (open it from other devices), `--device cuda:0|mps|cpu`, and `--fast`, which roughly halves the time per frame without a GPU by skipping the ball and court models (the player model also detects the ball). Fast mode has no court map, distance or speed.
 
+Under the video are media controls: play/pause, back and forward 10 seconds, a seek bar and speed (0.25× to 2×), with keyboard shortcuts Space or K to pause and ←/→ or J/L to skip. YouTube videos and local files support all of them. Live streams can be paused; playing again jumps back to the live edge. Slower speeds give the analyzer more frames per second of game, which helps on slow hardware.
+
 The analyzer always works on the newest frame and skips the rest, so it never falls behind the stream, but stats are only as good as the number of frames it gets through. Possession and passes need several analyzed frames per second, which means a CUDA GPU; on a laptop CPU it manages one frame every several seconds.
+
+**Process the whole video** (tick box under the jerseys) skips the player instead: a YouTube video is downloaded first (to the system temp folder, reused for the same video), then every frame is analyzed in order, 16 at a time on the GPU in half precision, with nothing drawn. The page shows progress, speed and time left, and the stats fill in as it goes; `events.csv`, `timeline.csv` (one row per second of video) and `summary.json` are written while it runs, so a run that is cut short keeps everything up to that point. It only works for recorded videos, not live streams.
+
+**Dev mode** (switch at the top of the page) runs a single model on a video so you can check what it detects and how long it takes: the player detector, the ball detector, the court keypoint model (keypoints the court check rejects are drawn grey), or the CLIP team classifier. It shows the model's output with no tracking, its time per step, and every detection in the current frame. The player and ball detectors show only the class the live analysis uses from them (Player, Ball) unless "Show every class" is ticked; both models also detect hoops, refs, the scoreboard, the clock and overlays. Runs are recorded to `output_live/_dev/<date-time>/` as `frames.csv` (what was found and each step's time, per frame) and `summary.json`.
+
+#### Run it on Google Colab (free GPU)
+
+Without an NVIDIA GPU the analysis manages one frame every several seconds. Google Colab lends a free GPU, and [colab/courtside_live.ipynb](colab/courtside_live.ipynb) runs the app there:
+
+1. Zip the project's code (without `venv`, `models`, `input_videos` and `output_live`) as `courtside_live_code.zip` and put it in a `courtside` folder in My Drive.
+2. Open the notebook in Colab (File → Upload notebook) and choose Runtime → Change runtime type → T4 GPU.
+3. Run all cells and open the link the last step prints.
+
+The notebook downloads the models into `My Drive/courtside/models` once and saves recordings to `My Drive/courtside/output_live`. If YouTube refuses Colab ("Sign in to confirm you're not a bot"), put a `cookies.txt` exported from your browser in `My Drive/courtside`; the app passes it to yt-dlp through the `YTDLP_COOKIES` environment variable.
 
 ### 3) Using Docker
 
